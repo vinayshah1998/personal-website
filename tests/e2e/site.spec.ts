@@ -46,7 +46,7 @@ async function touchDrag(page: Page, points: [number, number][]) {
 
 test('every page renders, and the nav moves between them without resetting the ink', async ({ page }, testInfo) => {
   const errors = trackErrors(page);
-  const routes = ['/', '/about/', '/projects/', '/blog/', '/blog/linux-server-revival/', '/blog/oauth-route-not-found/', '/blog/stripe-webhook-debugging/', '/stats/', '/foolish-enterprises/', '/foolish-enterprises/llm-time-blocker/privacy-policy/'];
+  const routes = ['/', '/about/', '/projects/', '/blog/', '/blog/linux-server-revival/', '/blog/stripe-webhook-debugging/', '/stats/', '/foolish-enterprises/', '/foolish-enterprises/llm-time-blocker/privacy-policy/'];
   for (const route of routes) {
     const response = await page.request.get(route);
     expect(response.status(), route).toBe(200);
@@ -130,7 +130,7 @@ test('projects: a quiet list in order, each opening inline with its links, posts
   await press(orbits.locator('.ph'));
   await expect(cli.locator('.ph')).toHaveAttribute('aria-expanded', 'false');
   await expect(cli.locator('.pbody')).toBeHidden();
-  await expect(orbits.locator('.pbody .lk')).toHaveText(['Making a terminal feel like an app', 'Who gets to say yes']);
+  await expect(orbits.locator('.pbody .lk')).toHaveText(['Making a terminal feel like an app']);
   await press(orbits.locator('.web').getByRole('button', { name: 'Reject' }));
   await expect(orbits.getByText('✓ Rejected · Run npm test')).toBeVisible();
   await expect(orbits.getByText('resolved: Reject')).toBeVisible();

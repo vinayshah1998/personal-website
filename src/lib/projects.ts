@@ -35,7 +35,7 @@ export const projects: Project[] = [
     summary:
       'Durable Kiro agent threads. Start a task in the terminal, steer and approve it from the browser; the runner owns the agent, so closing either one keeps it going.',
     links: [gh('kiro-orbits', true)],
-    posts: ['terminal-feel-like-an-app', 'who-gets-to-say-yes'],
+    posts: ['terminal-feel-like-an-app'],
   },
   {
     id: 'website',
