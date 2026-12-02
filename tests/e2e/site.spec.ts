@@ -74,7 +74,7 @@ test('every page renders, and the nav moves between them without resetting the i
   await page.getByRole('link', { name: /Reviving a MacBook Pro/ }).click();
   await expect(page).toHaveURL(/\/blog\/linux-server-revival\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reviving a MacBook Pro: From Dusty Junk to Personal Media Server');
-  await expect(page.getByRole('heading', { name: 'Phase 2: The Hardware Gauntlet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '## The hardware' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'blog' })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: `${shots}/${testInfo.project.name}-post.png` });
 
@@ -202,7 +202,7 @@ test('the cursor drifts and paints on its own, and stops under reduced motion', 
   expect(await inkIn(page, all)).toBeGreaterThan(still * 1.15);
 });
 
-test('the longest post scrolls to its end by touch, and pinching does not zoom', async ({ page, isMobile }) => {
+test('a long post scrolls to its end by touch, and pinching does not zoom', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'touch input is checked on the mobile project');
   await page.goto('/blog/linux-server-revival/');
   const { width, height } = page.viewportSize()!;
@@ -213,7 +213,7 @@ test('the longest post scrolls to its end by touch, and pinching does not zoom',
     await page.waitForTimeout(50);
   }
   expect(await atEnd()).toBe(true);
-  await expect(page.getByText('Difficulty Level:')).toBeInViewport();
+  await expect(page.getByText('15 to 20 hours in total')).toBeInViewport();
 
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: width / 2 - 20, y: 300, id: 0 }, { x: width / 2 + 20, y: 300, id: 1 }] });
   for (let i = 1; i <= 10; i++)

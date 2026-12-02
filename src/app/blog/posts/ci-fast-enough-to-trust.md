@@ -2,14 +2,14 @@
 title: "Making CI fast enough to trust"
 date: "2026-11-23"
 tags: ["ci", "testing", "formal-methods", "kiro-cli"]
-excerpt: "How a month of work on Kiro CLI's checks made them faster, stricter, and less flaky: a 33-second typecheck down to half a second, tests packed by time, TLA+ on every pull request, and a fuzzer that found real bugs."
+excerpt: "How a month of work on Kiro CLI's checks made them faster and stricter, and stopped them failing at random: a 33-second typecheck down to half a second, tests packed by time, TLA+ on every pull request, and a fuzzer that found real bugs."
 ---
 
-Most of what I shipped to Kiro CLI this fall wasn't a feature. It was the stuff around the features: the checks every change has to pass before it lands. When those are slow or flaky, everyone works slower and trusts the results less. I wanted them fast, strict, and boring.
+Most of what I shipped to Kiro CLI this fall wasn't a feature. It was the stuff around the features: the checks every change has to pass before it lands. When those are slow or flaky, everyone works slower and trusts the results less. I wanted a pass to come back quickly and to mean something.
 
 ## Faster checks
 
-- **Typechecking:** every package now typechecks with `bun check` instead of `tsc --noEmit`. It reports the same errors as tsc on all 11 TUI projects, and the TUI package takes about 0.5 seconds instead of 33.
+- **Typechecking:** every package now typechecks with `bun check` instead of `tsc --noEmit`. That is the type checker built into recent Bun releases (the repo pins Bun 1.4.4), so on an older Bun the command doesn't exist. It reports the same errors as tsc on all 11 TUI projects, and the TUI package takes about 0.5 seconds instead of 33.
 - **Linting:** one oxlint config replaced 14 ESLint configs and runs 330 rules instead of 76. It caught 8 unsafe optional chains that ESLint had missed. Its autofixes needed watching, though: one renamed a variable and silently dropped an error's cause, and another turned a `Uint8Array` copy into a plain array.
 - **Shards packed by time:** test shards used to be split by guessing every file took 2 seconds, so one worker ran 13 minutes while another ran 4. Now shards are planned from each file's recent run times and packed toward an 8-minute target. Each platform's tests wait only for that platform's build, so Linux no longer waits on macOS.
 - **cargo-nextest:** the Rust tests on Linux and macOS moved to nextest, and the jobs now install the Rust version the repo actually pins.
@@ -35,12 +35,8 @@ A model is only useful if it still describes the code. So the models now run on 
 
 ## Tests that tell the truth
 
-- **Frames, counted:** a harness runs the real TUI in a pseudo-terminal and timestamps every byte it writes. It's how I found streaming painting at 31 frames a second, and how I know the fix doubled it.
-- **A fuzzer:** Bombadil throws random keys, pastes, slash commands, and resizes at the TUI and checks the screen after every step. It runs on every TUI pull request and longer each night. It found two bugs. Pressing Esc at the wrong moment could type a stray "[6~" into the prompt. And Backspace or the arrow keys next to an emoji could leave half of it behind.
-- **Flaky tests, fixed at the cause:** some UI tests used a fixed 160 ms wait and needed retries to pass. The retries were hiding a real bug: a key pressed between a render and its effects was lost. With that fixed, the TUI suites run without retries. Other flakes had dull, real causes too: a socket that inherited non-blocking mode on macOS (20 failures in 200 runs, then 0 in 300), a hard-coded process ID that sometimes matched the test's own, and Windows cleanup capped at 5 seconds when it can take 17.
+Three more posts cover the test work in detail: [Counting frames](/blog/counting-frames/) on measuring the real frame rate, [A read is not a keypress](/blog/a-read-is-not-a-keypress/) on the input bugs a fuzzer found, and [Wait on what you assert](/blog/wait-on-what-you-assert/) on replacing fixed waits and turning off the retries that hid a lost-key bug. The fuzzer is Bombadil. It throws random keys, pastes, slash commands, and resizes at the TUI, checks the screen after every step, and runs on every TUI pull request and longer each night. The TUI suites now run without retries.
+
+Other flakes had dull, real causes: a socket that inherited non-blocking mode on macOS (20 failures in 200 runs, then 0 in 300), a hard-coded process ID that sometimes matched the test's own, and Windows cleanup capped at 5 seconds when it can take 17.
 
 My teammates had already set up quality gates for file size, duplication, and maintainability that may only get stricter. They caught me more than once, and I paid some of that debt down along the way.
-
-## Why bother
-
-None of this ships to users directly. But every change to Kiro CLI now gets an answer sooner, and the answer means more. A check you can trust is one you stop arguing with.

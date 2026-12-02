@@ -2,10 +2,10 @@
 title: "Taps are not clicks"
 date: "2026-11-26"
 tags: ["touch", "testing", "ux", "personal-website"]
-excerpt: "Most people who visit this site do it on a phone, and this week two bugs reminded me that a tap is not a click with a smaller pointer."
+excerpt: "Two bugs on this site looked fine with a mouse and only showed up under a finger. Both now have a test that drives a real touch."
 ---
 
-Most people who visit this site do it on a phone, and this week two bugs reminded me that a tap is not a click with a smaller pointer. Both looked fine with a mouse. Both only showed up once a finger was involved, and both now have a test that drives a real touch.
+Most people who visit this site do it on a phone. Two bugs here looked fine with a mouse and only showed up once a finger was involved. Both now have a test that drives a real touch.
 
 ## The tap that went missing
 
@@ -13,8 +13,9 @@ The homepage is a canvas you paint on. To stop a paint stroke from scrolling the
 
 But a nav link tapped right after a fast swipe did nothing. The browser saw the finger go down and come up, and never fired a click.
 
-- **The cause:** Chrome still starts a fling for a fast swipe, even under `touch-action: none`. The fling moves nothing, so you can't see it. The next touch stops the fling, and Chrome treats a touch that stops a fling as "stop scrolling", not as a tap. So it drops the click.
-- **The fix:** consume `touchmove` inside the homepage, so no scroll gesture or fling starts at all. The listener has to be registered with `passive: false`, or `preventDefault()` is ignored.
+Chromium has open reports of this exact symptom: a fast swipe over an element with `touch-action` set, and the next tap is lost ([368275893](https://issues.chromium.org/issues/368275893), [407890253](https://issues.chromium.org/issues/407890253)). My best explanation is that Chrome still starts a scroll gesture for the swipe, one that moves nothing, and treats the next touch as the end of that gesture instead of as a tap. I haven't confirmed that in Chrome's source.
+
+What fixed it was consuming `touchmove` inside the homepage, so Chrome never starts a scroll gesture there. The listener has to be registered with `passive: false`, or `preventDefault()` is ignored.
 
 ```ts
 const onTouchMove = (e: TouchEvent) => {
@@ -23,7 +24,9 @@ const onTouchMove = (e: TouchEvent) => {
 document.addEventListener('touchmove', onTouchMove, { passive: false });
 ```
 
-- **What didn't work:** `touch-action` on its own. I assumed it turned the browser's scrolling off. It turns off the scrolling you can see, which is not quite the same thing.
+A non-passive `touchmove` listener on `document` has a cost. The browser can't scroll any touch on the page until the listener has run, because the listener might cancel it. The `.closest('.home')` check limits which touches it cancels, not which ones wait. Here the ink canvas lives on every page, so the listener does too, and every touch scroll on the site waits on one cheap check.
+
+What didn't work was `touch-action` on its own. I assumed it turned the browser's scrolling off. It stops the page from moving, but the tap after a fast swipe was still lost.
 
 ## Hover doesn't exist on a phone
 
@@ -31,8 +34,7 @@ The stats page has dithered charts: weekly miles, a year-to-date line, a contrib
 
 With a mouse, that felt tidy. On a phone, there is no "move away". A tap fires the pointer events and then the finger is gone, so the chart could snap back before you'd read the tooltip.
 
-- **The fix was deleting code:** each chart had a `leave` handler whose only job was to reset the selection. I removed it. A chart starts on today until you hover or tap something, then keeps that selection and its tooltip.
-- **Keep it for the visit:** the selections live in one map for the whole page visit, so switching from the running tab to coding and back still shows what you picked.
+The fix was deleting code. Each chart had a `leave` handler whose only job was to reset the selection, and I removed it. A chart starts on today until you hover or tap something, then keeps that selection and its tooltip. The selections live in one map for the whole page visit, so switching from the running tab to coding and back still shows what you picked.
 
 A mouse user loses nothing. The selection just stays where they left it, which is what a finger needed all along.
 
@@ -40,8 +42,9 @@ A mouse user loses nothing. The selection just stays where they left it, which i
 
 A desktop test with `click()` passes for both bugs, so the tests had to touch the page for real.
 
-- **A mobile project:** the end-to-end suite runs twice, once as desktop Chrome and once as an emulated Pixel 7 with touch. Tests pick `tap()` or `click()` based on which one they're in.
-- **Real drags:** Playwright's touchscreen can tap, but I didn't find a built-in way to drag a finger. So a small helper sends touch events through the Chrome DevTools Protocol, one move per frame:
+The end-to-end suite runs twice, once as desktop Chrome and once as an emulated Pixel 7 with touch. Tests pick `tap()` or `click()` based on which one they're in.
+
+Playwright's touchscreen can tap, but I didn't find a built-in way to drag a finger. So a small helper sends touch events through the Chrome DevTools Protocol, one move per frame:
 
 ```ts
 async function touchDrag(page: Page, points: [number, number][]) {
@@ -56,8 +59,4 @@ async function touchDrag(page: Page, points: [number, number][]) {
 }
 ```
 
-- **Reproduce first:** the nav test now swipes diagonally and then taps "about". Without the fix it failed 4 of 5 runs. With it, it passes. A test that can't fail before the fix doesn't prove the fix.
-
-## The lesson
-
-Every bug here came from treating touch as a mouse with worse aim. A mouse hovers, leaves, and clicks. A finger lands, maybe drags, and lifts, and the browser makes guesses about what you meant in between. When something works with a mouse and not on a phone, I now look for the guess the browser is making, and I write a test that makes the same gesture a thumb would.
+The nav test now swipes diagonally and then taps "about". Without the fix it failed 4 of 5 runs. With it, it passes.
