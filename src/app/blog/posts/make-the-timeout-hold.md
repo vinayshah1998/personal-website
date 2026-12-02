@@ -2,12 +2,12 @@
 title: "Make the timeout hold"
 date: "2026-12-02"
 tags: ["mcp", "timeouts", "reliability", "debugging", "kiro-cli"]
-excerpt: "This week I fixed a Kiro CLI bug where an MCP tool call could wait forever, even though the server had a timeout set."
+excerpt: "An MCP tool call in Kiro CLI could wait forever, even with a timeout set. Fixing it meant deciding what a timeout means once calls report progress and retry."
 ---
 
-This week I fixed a Kiro CLI bug where an MCP tool call could wait forever, even though the server had a timeout set. MCP, the Model Context Protocol, is how the CLI talks to tool servers: it sends a request to run a tool and waits for the answer. If the server hangs, the agent hangs with it, and the timeout in the config did nothing to stop that.
+An MCP tool call in Kiro CLI could wait forever, even though the server had a timeout set. MCP, the Model Context Protocol, is how the CLI talks to tool servers: it sends a request to run a tool and waits for the answer. If the server hangs, the agent hangs with it, and the timeout in the config did nothing to stop that.
 
-Adding a timer was the easy part. Most of the work was deciding what the timer should mean once a call can report progress, fail, and be retried. Here is what I ended up with, as a small TypeScript sketch.
+Adding a timer was the easy part. Most of the work was deciding what the timer should mean once a call can report progress, fail, and be retried. The code below is a TypeScript sketch of the rules, not the shipped Rust.
 
 ## Write the test that hangs first
 
@@ -28,7 +28,7 @@ Before the fix, the outer budget fired, which proved the setting was being ignor
 
 Some tools are slow on purpose: a build, a search over a big repo. MCP lets a server send progress notifications while it works. Killing a call that is still reporting progress would break those tools, so the timeout became an idle bound. Each progress message restarts it.
 
-That opens a new hole. A server that sends progress forever never times out. So there is a second, total cap. I picked 10 times the idle bound as a default.
+But then a server that sends progress forever never times out. So there is a second, total cap. I picked 10 times the idle bound as a default.
 
 ```ts
 function deadline(idleMs: number, capMs = idleMs * 10) {
@@ -92,7 +92,3 @@ Raise `timeout` for this server, or set it to 0 to wait without a limit.
 ```
 
 One detail: some servers are set up for you by another program, and you can't change their config. For those, the message drops the advice. Telling people to change a setting they can't reach is worse than saying nothing.
-
-## The lesson
-
-A timeout in a config file is a promise to the user about how long they will wait. Keep it: one deadline per call, restarted by real progress and capped in total, shared by every retry, and announced to the server when it fires. Retry only when you can prove the first attempt never ran. And when the deadline hits, say which setting to change.

@@ -2,18 +2,18 @@
 title: "A read is not a keypress"
 date: "2026-11-28"
 tags: ["tui", "terminal", "debugging", "testing", "kiro-cli"]
-excerpt: "This week I fixed a handful of Kiro CLI input bugs that all came from one wrong assumption: that each read from the terminal holds exactly one key."
+excerpt: "A handful of Kiro CLI input bugs came from one wrong assumption: that each read from the terminal holds exactly one key."
 ---
 
-This week I fixed a handful of Kiro CLI input bugs that all came from one wrong assumption: that each read from the terminal holds exactly one key. A terminal app gets its input as bytes on stdin. When you type slowly on a fast laptop, every read really is one key, so the assumption survives every test you write by hand. It breaks when someone types fast, pastes, presses Esc at the wrong moment, or uses a machine that is busy.
+A handful of Kiro CLI input bugs all came from one wrong assumption: that each read from the terminal holds exactly one key. A terminal app gets its input as bytes on stdin. When you type slowly on a fast laptop, every read really is one key, so the assumption survives every test you write by hand. It breaks when someone types fast, pastes, presses Esc at the wrong moment, or uses a machine that is busy.
 
-The fuzzer I wrote about last week found two of these. The rest turned up once I knew what to look for.
+The fuzzer I wrote about in [Making CI fast enough to trust](/blog/ci-fast-enough-to-trust/) found two of these. The rest turned up once I knew what to look for. Each fix started with a test that failed on main and did what people do, such as "every key typed during startup reaches the prompt".
 
 ## Many keys in one read
 
 A list panel with a search box ignored any input longer than one character. The check was meant to keep escape sequences out of the search. It also threw away a paste, and any burst of keys that arrived together. The search never opened.
 
-Removing the guard was the easy part. The harder question was what a burst means. If someone holds `j` to move down a list, the terminal can deliver `jjj` in one read, and that should move three rows. If someone pastes `jjj`, it is text and belongs in the search box.
+Removing the guard was simple. Deciding what a burst means was not. If someone holds `j` to move down a list, the terminal can deliver `jjj` in one read, and that should move three rows. If someone pastes `jjj`, it is text and belongs in the search box.
 
 Terminals can tell you which is which. With bracketed paste turned on (`\x1b[?2004h`), the terminal wraps pasted text in `\x1b[200~` and `\x1b[201~`. Anything inside those markers is text, never a command.
 
@@ -29,6 +29,8 @@ function route(chunk: string, onText: (t: string) => void, onKey: (k: string) =>
   for (const key of splitKeys(chunk).keys) onKey(key);
 }
 ```
+
+This sketch only handles a paste that arrives in one read. A long paste can span several reads, or share a read with a keypress, and then it falls through to `splitKeys` as keys. Real code has to buffer from `PASTE_START` until `PASTE_END` arrives, the same way `splitKeys` below keeps an unfinished sequence for the next read.
 
 This matters for more than search. The same panel had single-key shortcuts for actions on the selected item, including one you confirm by pressing `x`. Before the fix, a pasted `x` could confirm it. A paste should never press a button.
 
@@ -113,9 +115,3 @@ function backspace(text: string, cursor: number): [string, number] {
 ```
 
 And decode bytes with `new TextDecoder().decode(chunk, { stream: true })`, so a character split across two reads is held until its last byte arrives.
-
-## The lesson
-
-Every one of these bugs passed when I typed by hand. The tests that caught them did what people do: type while the app starts, paste, hold a key, press Esc mid-sequence, use emoji. Each fix started with a test that failed on main, such as "every key typed during startup reaches the prompt".
-
-If your app reads a terminal, treat input as a stream. Keep leftovers between reads, give one reader the whole stream, and decide what a burst of bytes means before you act on any of it.

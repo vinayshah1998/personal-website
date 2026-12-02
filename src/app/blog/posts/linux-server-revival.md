@@ -7,51 +7,28 @@ excerpt: "How I transformed a broken MacBook Pro with a dead screen into a fully
 
 # Reviving a MacBook Pro: From Dusty Junk to Personal Media Server
 
-## The Beginning: A Broken MacBook's Second Life
+## A broken MacBook's second life
 
-We've all got one—that old laptop gathering dust in a closet, too outdated to use daily but too functional to throw away. For me, it was a MacBook Pro 13,2 from 2016, sitting unused with a broken screen backlight. You literally needed a headlamp to see what was on the display. Most people would call it e-waste. I saw an opportunity for a self-hosted media server project.
+My old laptop was a MacBook Pro 13,2 from 2016 (dual-core i5, 8 GB RAM), sitting unused with a broken screen backlight. You needed a headlamp to see what was on the display. I turned it into a Linux server for my music library.
 
-This is the story of how I transformed that broken MacBook into a fully functional Linux server hosting my personal media library, complete with remote access and automated music downloading.
+## Getting to a bootable state
 
-## Phase 1: Getting to a Bootable State
+The laptop had three hardware problems:
+- The screen backlight was dead. I needed a headlamp just to see anything.
+- The keyboard and trackpad didn't work.
+- There was no WiFi.
 
-### The Initial Assessment
+The CPU, RAM, and storage were fine. I backed up the existing data to an external drive, downloaded the Ubuntu Server LTS ISO, made a bootable USB drive, and installed Ubuntu with a headlamp strapped on, navigating the installer by flashlight.
 
-The laptop had three major hardware issues:
-- **Screen backlight completely dead** - Needed a headlamp just to see anything
-- **Keyboard and trackpad non-functional** - No built-in input methods
-- **No WiFi connectivity** - Complete network isolation
+## The hardware
 
-Despite these problems, the core components (CPU, RAM, storage) were perfectly fine. Time to give it new life with Ubuntu.
+### The display
 
-### Step 1: Backup and Installation
+With no backlight, the laptop was effectively headless. I connected an external monitor over HDMI, Ubuntu detected it, and it became the display for the rest of the setup.
 
-Before wiping everything, I carefully backed up all existing data to an external drive. With my headlamp strapped on (yes, really), I:
+### Broadcom WiFi
 
-1. Downloaded the latest Ubuntu Server LTS ISO
-2. Created a bootable USB drive
-3. Installed Ubuntu, navigating the installer by flashlight
-
-The installation itself went smoothly, but the real challenges were just beginning.
-
-## Phase 2: The Hardware Gauntlet
-
-### Challenge 1: The Display Situation
-
-**Problem:** With no backlight, the laptop was essentially headless.
-
-**Solution:** Connected an external monitor via HDMI. Ubuntu automatically detected it, and suddenly I could actually see what I was doing. This became the primary display for the initial setup.
-
-### Challenge 2: The Broadcom WiFi Nightmare
-
-This was by far the most frustrating issue. The MacBook Pro uses a Broadcom WiFi chip, which has notoriously poor Linux support.
-
-**Initial symptoms:**
-- Couldn't connect to 2.4GHz networks at all
-- 5GHz networks weren't even being detected
-- WiFi chip would enter a low-power mode and become unresponsive
-
-**The fix required multiple steps:**
+This was the most frustrating part. The MacBook Pro uses a Broadcom WiFi chip, which has poor Linux support. It couldn't connect to 2.4 GHz networks, didn't detect 5 GHz networks at all, and kept dropping into a low-power mode where it stopped responding.
 
 ```bash
 # Install Broadcom drivers
@@ -62,35 +39,26 @@ sudo nano /etc/modprobe.d/broadcom.conf
 # Added: options wl power_save=0
 ```
 
-After updating the wireless configuration and disabling the aggressive power saving mode, both 2.4GHz and 5GHz networks finally appeared. Victory!
+With the driver installed and power saving off, both 2.4 GHz and 5 GHz networks appeared.
 
-### Challenge 3: Keyboard and Trackpad
+### Keyboard and trackpad
 
-The built-in keyboard and trackpad simply didn't work under Ubuntu.
+The built-in keyboard and trackpad didn't work under Ubuntu. The cause was missing Apple-specific input drivers.
 
-**Root cause:** Missing Apple-specific input device drivers.
-
-**Solution:**
 ```bash
 sudo apt-get install xserver-xorg-input-all
 sudo apt-get install xserver-xorg-input-evdev
 ```
 
-After installing the proper input drivers and rebooting, both devices sprang to life.
+After installing the input drivers and rebooting, both worked.
 
-### Challenge 4: The Touch Bar (Spoiler: It Didn't Work)
+### The Touch Bar
 
-The Touch Bar is one of those controversial Apple features, and Linux support is... minimal. I found some third-party drivers for it, but after several hours of attempting to get them working, I admitted defeat.
+I found some third-party drivers for the Touch Bar, but after several hours of trying to get them working, I gave up. It stays dark, and I don't miss it.
 
-**Outcome:** The Touch Bar remains dark and unused. Honestly, I'm not missing it.
+## Remote access
 
-## Phase 3: Remote Access
-
-With the hardware mostly functional, the next goal was to make this a true headless server I could access remotely.
-
-### SSH Setup
-
-Surprisingly straightforward:
+### SSH
 
 ```bash
 # Install OpenSSH server
@@ -101,20 +69,19 @@ sudo systemctl enable ssh
 sudo systemctl start ssh
 ```
 
-I could now SSH in from any device on my local network. One small step toward a proper server.
+That gave me SSH from any device on my local network.
 
-### Remote Desktop: A Comedy of Errors
+### Remote desktop
 
-I wanted full GUI access for initial configuration, so I attempted to set up remote desktop using xrdp.
-
-**What went wrong:**
+I wanted full GUI access for the first round of configuration, so I set up remote desktop with xrdp. It took longer than it should have:
 1. Followed advice from Gemini 2.5 Pro that sent me down the wrong path
 2. Ended up configuring WireGuard VPN settings that weren't needed
 3. Could almost connect, but kept getting disconnected during login
 4. Windows Remote Desktop client had a bug that needed a specific setting disabled
 5. Forgot to open firewall port 3389 for TCP
 
-**The working solution:**
+What worked:
+
 ```bash
 # Install xrdp
 sudo apt-get install xrdp
@@ -125,13 +92,12 @@ sudo ufw allow 3389/tcp
 # In Windows RDP client: Disable "RemoteFX" in advanced settings
 ```
 
-After reverting the unnecessary WireGuard changes and fixing the firewall, remote desktop finally worked.
+After I reverted the WireGuard changes and opened the port, remote desktop worked. The WireGuard detour cost me hours, and it came from taking the model's advice without checking it.
 
-### The Sleep Mode Problem
+### Lid sleep
 
-One final annoyance: closing the lid would put the laptop to sleep, breaking all connections.
+Closing the lid put the laptop to sleep and dropped every connection.
 
-**Fix:**
 ```bash
 sudo nano /etc/systemd/logind.conf
 # Set: HandleLidSwitch=ignore
@@ -139,33 +105,21 @@ sudo nano /etc/systemd/logind.conf
 sudo systemctl restart systemd-logind
 ```
 
-Now I could close the lid and the server would keep running indefinitely.
+Now the lid can stay closed and the server keeps running.
 
-## Phase 4: Building a Music Server with Navidrome
+## A music server with Navidrome
 
-With a working Linux server, it was time to actually host something useful: my music library.
+I chose [Navidrome](https://www.navidrome.org/), an open-source music server that works with Subsonic and Airsonic clients.
 
-### The Setup
+My music library was on an external backup drive, at this path:
 
-I chose [Navidrome](https://www.navidrome.org/) - a modern, open-source music server compatible with Subsonic/Airsonic clients. It's lightweight, well-maintained, and has a great web interface.
+```
+/media/vinay-shah/Backup/.HFS+ Private Directory Data^M/dir_4416437
+```
 
-**Initial challenges:**
+The HFS+ formatting from macOS and the odd directory names caused permission errors, and custom library locations kept failing with access denied. I moved the music to Navidrome's default library location (`/var/lib/navidrome/music`), which avoided the permission problems.
 
-1. **Path issues:** My music library was on an external backup drive at this monster path:
-   ```
-   /media/vinay-shah/Backup/.HFS+ Private Directory Data^M/dir_4416437
-   ```
-   The HFS+ formatting from macOS and the weird directory names caused permissions issues.
-
-2. **Permissions nightmare:** Custom library locations kept failing with access denied errors.
-
-3. **File format incompatibility:** My entire library was in ALAC (Apple Lossless), which Navidrome couldn't play.
-
-**Solutions:**
-
-For simplicity, I moved my music to Navidrome's default library location (`/var/lib/navidrome/music`). This avoided all the permission issues.
-
-For the ALAC files, I wrote a batch conversion script:
+My whole library was in ALAC (Apple Lossless), which Navidrome couldn't play. I wrote a batch conversion script:
 
 ```bash
 #!/bin/bash
@@ -176,23 +130,15 @@ find . -name "*.m4a" | while read file; do
 done
 ```
 
-After converting ~15GB of music overnight, everything played perfectly through Navidrome.
+After converting about 15 GB of music overnight, everything played through Navidrome.
 
-### Remote Access with Tailscale
+### Tailscale
 
-Rather than exposing ports to the internet, I used [Tailscale](https://tailscale.com/) to create a secure mesh VPN. This let me access `localhost:4533` on my laptop from anywhere.
+Rather than expose ports to the internet, I used [Tailscale](https://tailscale.com/), a mesh VPN. It needs no port forwarding, encrypts traffic end to end, and lets me reach Navidrome on port 4533 from my phone or any other laptop on the tailnet.
 
-Benefits:
-- Zero-config VPN
-- No port forwarding needed
-- End-to-end encrypted
-- Works from my phone, work laptop, anywhere
+## Docker
 
-## Phase 5: Docker and Advanced Services
-
-### Containerization with Docker
-
-To keep services isolated and easy to manage, I migrated everything to Docker:
+To keep services isolated, I moved everything into Docker:
 
 ```bash
 # Install Docker
@@ -211,7 +157,7 @@ services:
     restart: unless-stopped
 ```
 
-**Tailscale in Docker:** Each container can optionally run its own Tailscale client, giving it a unique address on your VPN. This provides better isolation than sharing the host's network.
+Each container can run its own Tailscale client, which gives it its own address on the VPN instead of sharing the host's network.
 
 ### Automated Music Downloading with Soulseek
 
@@ -243,69 +189,6 @@ Now I can:
 3. Files save directly to Navidrome's music folder
 4. Navidrome scans and adds them to my library
 
-## The Final Product
+## Where it ended up
 
-What started as a broken laptop with a dead screen is now:
-
-- ✅ A fully functional Ubuntu server
-- ✅ Headless operation (no display needed)
-- ✅ Remote access via SSH and RDP
-- ✅ Personal music streaming server with Navidrome
-- ✅ Automated music downloading with Soulseek
-- ✅ Secure remote access via Tailscale VPN
-- ✅ Dockerized services for easy management
-
-**Total cost:** $0 (used existing hardware)
-
-**Power consumption:** ~15W idle (cheaper than a light bulb)
-
-## What's Next?
-
-The server is working great, but there's always room for improvement:
-
-### Planned Enhancements
-
-1. **Automated podcast downloading** - RSS feed monitoring and downloading
-2. **Photo backup server** - Self-hosted alternative to Google Photos
-3. **Home automation hub** - Home Assistant integration
-4. **Network monitoring** - Pi-hole or AdGuard Home for network-wide ad blocking
-5. **Better music discovery** - Integration with Last.fm or similar services for recommendations
-
-### Lessons Learned
-
-**Hardware can always be repurposed.** That "broken" laptop had years of life left in it—it just needed a different use case.
-
-**Linux driver support is hit-or-miss.** Broadcom WiFi chips are notorious, but most hardware works better than you'd expect.
-
-**Don't trust AI blindly.** Gemini 2.5 Pro sent me down a WireGuard rabbit hole that wasted hours. Always verify advice.
-
-**Self-hosting is rewarding.** There's something satisfying about owning your data and infrastructure.
-
-**Start simple, iterate.** I didn't build everything at once. Each phase solved one problem before moving to the next.
-
-## Conclusion
-
-This project took about two weeks of evening work, but the result is a capable home server that costs essentially nothing to run and gives me complete control over my media.
-
-If you have an old laptop collecting dust, consider giving it a second life. The initial setup has a learning curve, but modern Linux distributions make it increasingly accessible. Plus, you'll learn a ton about networking, Linux administration, and self-hosting along the way.
-
-Got questions about any of these steps? Want to share your own homelab project? Feel free to reach out—I'd love to hear about it!
-
----
-
-**Hardware Used:**
-- MacBook Pro 13,2 (2016, dual-core i5, 8GB RAM)
-- External monitor (any HDMI display works)
-- External USB keyboard and mouse (for initial setup)
-
-**Software Stack:**
-- Ubuntu Server 22.04 LTS
-- Docker & Docker Compose
-- Navidrome (music server)
-- slskd (Soulseek client)
-- Tailscale (VPN/remote access)
-- xrdp (remote desktop)
-
-**Estimated Time Investment:** 15-20 hours total (spread over 2 weeks)
-
-**Difficulty Level:** Intermediate (comfort with terminal required)
+The broken laptop is now a headless Ubuntu Server 22.04 machine that I reach over SSH, RDP, and Tailscale, running Navidrome in Docker. It cost nothing, since I already had the hardware, and it draws about 15 W at idle. The whole project took about two weeks of evenings, 15 to 20 hours in total.
