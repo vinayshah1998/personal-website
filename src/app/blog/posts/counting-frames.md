@@ -1,7 +1,7 @@
 ---
 title: "Counting frames"
 date: "2026-09-24"
-tags: ["performance", "tui", "terminal", "kiro-cli"]
+tags: ["performance", "tui", "terminal", "scrolling", "kiro-cli"]
 excerpt: "I built a harness that runs the CLI in a pseudo-terminal and counts frames from the terminal's own byte stream."
 ---
 
@@ -15,6 +15,4 @@ It found the problem fast. A trailing debounce meant a stream arriving every 15 
 - The same response painted 135 frames instead of 70.
 - One scroll-wheel notch paints 1 frame instead of 2.
 
-Along the way the transcript stopped being copied on every chunk, code blocks get highlighted once instead of over and over, and the sideways part of a trackpad swipe no longer scrolls you down. I also added a spinner in the terminal tab's title while a response streams.
-
-You can't fix what you can't count.
+Scrolling during a stream had a second problem: some wheel notches were dropped entirely. A merge step combined scroll deltas that arrived close together, and it kept the larger of the two values instead of adding them. Two notches in quick succession scrolled like one. Adding them fixed it.
