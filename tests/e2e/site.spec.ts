@@ -485,7 +485,7 @@ test('every page has its own title and description, and a link preview image', a
     ['/', 'vinay shah', /^product-minded engineer building reliable, delightful tools\. Kiro CLI, Kiro Orbits, and a few apps of my own\.$/],
     ['/about/', 'about - vinay shah', /running, hiking/],
     ['/projects/', 'projects - vinay shah', /^kiro-cli, Kiro Orbits, this website, LuckyNumber, and Gita Swipe/],
-    ['/blog/', 'blog - vinay shah', /Stripe webhooks/],
+    ['/blog/', 'blog - vinay shah', /^Notes from building and debugging: terminal apps, flaky tests/],
     ['/blog/stripe-webhook-debugging/', 'Why My Stripe Webhooks Were Failing: A Production Debugging Story - vinay shah', /^How I tracked down why Stripe/],
     ['/stats/', 'stats - vinay shah', /Strava .* GitHub/],
     ['/foolish-enterprises/', 'foolish enterprises - vinay shah', /mobile apps/],

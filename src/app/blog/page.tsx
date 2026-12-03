@@ -5,7 +5,7 @@ import { getAllPosts } from '@/lib/blog';
 export const metadata = pageMeta(
   '/blog/',
   'blog',
-  'Notes from building and debugging: Stripe webhooks, a missing Express route in production, and a broken MacBook turned media server.',
+  'Notes from building and debugging: terminal apps, flaky tests, timeouts, touch input, Stripe webhooks, and a MacBook turned media server.',
 );
 
 export default function BlogPage() {
