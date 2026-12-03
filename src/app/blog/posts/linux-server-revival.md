@@ -1,8 +1,8 @@
 ---
 title: "Reviving a MacBook Pro: From Dusty Junk to Personal Media Server"
-date: "2025-01-15"
+date: "2025-11-07"
 tags: ["linux", "ubuntu", "homelab", "self-hosting", "hardware"]
-excerpt: "How I transformed a broken MacBook Pro with a dead screen into a fully functional Linux server hosting my personal media library, complete with remote access and automated music downloading."
+excerpt: "How I turned a broken MacBook Pro with a dead screen into a Linux server for my music library, reachable from anywhere over Tailscale."
 ---
 
 # Reviving a MacBook Pro: From Dusty Junk to Personal Media Server
@@ -43,14 +43,7 @@ With the driver installed and power saving off, both 2.4 GHz and 5 GHz networks 
 
 ### Keyboard and trackpad
 
-The built-in keyboard and trackpad didn't work under Ubuntu. The cause was missing Apple-specific input drivers.
-
-```bash
-sudo apt-get install xserver-xorg-input-all
-sudo apt-get install xserver-xorg-input-evdev
-```
-
-After installing the input drivers and rebooting, both worked.
+The built-in keyboard and trackpad didn't work under Ubuntu at first, and both worked after a round of driver installs and a reboot. I wouldn't copy what I installed: it was X input packages, and on this model the keyboard and trackpad sit on an SPI bus handled by the kernel's `applespi` driver, not by X. If yours stay dead, start with `applespi`.
 
 ### The Touch Bar
 
@@ -80,7 +73,7 @@ I wanted full GUI access for the first round of configuration, so I set up remot
 4. Windows Remote Desktop client had a bug that needed a specific setting disabled
 5. Forgot to open firewall port 3389 for TCP
 
-What worked:
+xrdp serves a desktop session, and Ubuntu Server ships without a desktop, so one has to be installed before any of this works. Beyond that, what worked:
 
 ```bash
 # Install xrdp
@@ -119,16 +112,18 @@ My music library was on an external backup drive, at this path:
 
 The HFS+ formatting from macOS and the odd directory names caused permission errors, and custom library locations kept failing with access denied. I moved the music to Navidrome's default library location (`/var/lib/navidrome/music`), which avoided the permission problems.
 
-My whole library was in ALAC (Apple Lossless), which Navidrome couldn't play. I wrote a batch conversion script:
+My whole library was in ALAC (Apple Lossless), and those files wouldn't play for me. Navidrome can transcode ALAC through ffmpeg, so a transcoding setting might have been enough, but I converted the library to FLAC instead:
 
 ```bash
 #!/bin/bash
 # Convert ALAC to FLAC recursively
 
-find . -name "*.m4a" | while read file; do
-    ffmpeg -i "$file" -c:a flac "${file%.m4a}.flac"
+find . -name "*.m4a" | while read -r file; do
+    ffmpeg -nostdin -i "$file" -c:a flac "${file%.m4a}.flac"
 done
 ```
+
+`-nostdin` matters here. Without it, ffmpeg reads from the same stdin the loop is reading file names from, eats the rest of the list, and the loop stops after the first file.
 
 After converting about 15 GB of music overnight, everything played through Navidrome.
 
@@ -158,36 +153,6 @@ services:
 ```
 
 Each container can run its own Tailscale client, which gives it its own address on the VPN instead of sharing the host's network.
-
-### Automated Music Downloading with Soulseek
-
-The final piece: automating music acquisition. I set up [slskd](https://github.com/slskd/slskd), a self-hosted Soulseek client with a web interface.
-
-**Why Soulseek?**
-- Large community sharing high-quality music files
-- Active for 20+ years
-- Finds rare/obscure music that streaming services don't have
-
-**Setup:**
-```yaml
-# docker-compose.yml for slskd
-version: '3'
-services:
-  slskd:
-    image: slskd/slskd:latest
-    ports:
-      - "5030:5030"
-    volumes:
-      - ./downloads:/var/slskd/downloads
-      - ./config:/var/slskd/config
-    restart: unless-stopped
-```
-
-Now I can:
-1. Search for music through slskd web interface
-2. Queue downloads that run automatically
-3. Files save directly to Navidrome's music folder
-4. Navidrome scans and adds them to my library
 
 ## Where it ended up
 
