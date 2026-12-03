@@ -1,8 +1,8 @@
 ---
 title: "Why My Stripe Webhooks Were Failing: A Production Debugging Story"
-date: "2025-01-29"
+date: "2026-01-29"
 tags: ["stripe", "webhooks", "railway", "express", "debugging", "production"]
-excerpt: "How I tracked down why Stripe subscriptions weren't updating in my Chrome extension: a 404 hiding behind a 502."
+excerpt: "How I tracked down why Stripe subscriptions weren't updating in my Chrome extension: a wrong webhook URL, and a loud log line that wasn't the cause."
 ---
 
 # Why My Stripe Webhooks Were Failing: A Production Debugging Story
@@ -48,7 +48,7 @@ identifying users.
 
 Railway runs your app behind a reverse proxy. The client's real IP address arrives in the `X-Forwarded-For` header, not on the socket. The `express-rate-limit` middleware checks for that header, and complains when Express isn't configured to trust it.
 
-The fix:
+The fix for that error:
 
 ```typescript
 const app = express();
@@ -59,7 +59,7 @@ app.set('trust proxy', 1);
 
 This tells Express to trust one proxy hop and take `req.ip` from `X-Forwarded-For`. Without it, the rate limiter sees the proxy's IP for every request, so all users share one limit.
 
-I first read that log line as the crash behind the 502s. It wasn't. express-rate-limit 7.5.1, the version I had, catches its own validation errors and logs them with `console.error`, then keeps serving the request. The 502s stopped after the redeploy that added `trust proxy`, but the setting itself didn't stop a crash. A loud error in the logs is not proof that it caused the failure you're chasing.
+I first read that log line as the crash behind the 502s. It wasn't. express-rate-limit 7.5.1, the version I had, catches its own validation errors and logs them with `console.error`, then keeps serving the request. The 502s stopped after the redeploy that added `trust proxy`, but I never pinned down what caused them. A loud error in the logs is not proof that it caused the failure you're chasing.
 
 ### Step 3: The 404 errors
 
@@ -96,10 +96,10 @@ After updating the webhook URL in the Stripe Dashboard, I resent the event. This
 
 | Issue | Symptom | Fix |
 |-------|---------|-----|
-| Missing `trust proxy` | Validation errors in the logs, 502s until the redeploy | `app.set('trust proxy', 1)` |
+| Missing `trust proxy` | Validation errors in the logs (not fatal) | `app.set('trust proxy', 1)` |
 | Wrong webhook URL | 404 errors | Add `/webhooks/stripe` to URL |
 
-The 502s hid the 404s. I only saw the wrong URL once the 502s were gone.
+The 502s are the part I can't explain. They stopped after the redeploy that added `trust proxy`, and that setting by itself doesn't account for them. The wrong URL was the bug that kept subscriptions from updating.
 
 ## What I'd do first next time
 
