@@ -31,16 +31,17 @@ function Toggle({ keys }: { keys: EventEmitter }) {
 
 The stdin side splits each chunk and emits one `key` event per key. Then I sent Enter twice in three shapes: two reads 20 ms apart, two reads back to back with no tick between them, and one read holding both keys. Two Enters should leave `on` false.
 
-| Handler and dispatch | Reads apart | Reads back to back | One read |
-|---|---|---|---|
-| `setOn(!on)` | false | **true** | **true** |
-| `setOn(!on)`, commit after each read | false | false | **true** |
-| `setOn(!on)`, commit after each key | false | false | false |
-| `setOn((v) => !v)` | false | false | false |
+```
+                                     reads apart   back to back   one read
+setOn(!on)                           false         true           true
+setOn(!on), commit after each read   false         false          true
+setOn(!on), commit after each key    false         false          false
+setOn((v) => !v)                     false         false          false
+```
 
-The first row is the bug. A person who presses Enter twice slowly never hits it, so a test that sends one key, waits, and sends the next never hits it either. It shows up when someone types fast, or when the machine is busy and the terminal's bytes queue up.
+The plain `setOn(!on)` line is the bug. A person who presses Enter twice slowly never hits it, so a test that sends one key, waits, and sends the next never hits it either. It shows up when someone types fast, or when the machine is busy and the terminal's bytes queue up.
 
-The second row is a fix that looks right and is not. Committing after each read handles two reads that land back to back, but the keys inside one read still share a render.
+Committing after each read is a fix that looks right and is not. It handles two reads that land back to back, but the keys inside one read still share a render.
 
 ## Compute from the previous update
 
@@ -97,7 +98,7 @@ function dispatchRead(keys: string[]) {
 }
 ```
 
-This costs one render per key instead of one per read. It also runs effects queued by that commit before the next key, so a handler subscribed in `useEffect` is swapped for the new one in time. I checked that the third row of the table holds without a separate call to `flushPassiveEffects`.
+This costs one render per key instead of one per read. It also runs effects queued by that commit before the next key, so a handler subscribed in `useEffect` is swapped for the new one in time. I checked that the commit-after-each-key result holds without a separate call to `flushPassiveEffects`.
 
 Keep the updaters anyway. They stay correct under a renderer that batches a whole read, and the commit per key is what fixes the derived values.
 
