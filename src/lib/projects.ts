@@ -52,9 +52,9 @@ export const projects: Project[] = [
   {
     id: 'luckynumber',
     title: 'luckynumber',
-    summary: 'A free iOS app with a calling wheel that helps you stay in touch with friends, family, and mentors.',
+    summary: 'A free, privacy-focused iOS app with a calling wheel that helps you stay in touch with friends, family, and mentors.',
     detail:
-      "Spin the wheel to pick who to call. It favors people you haven't spoken with recently and cools down anyone you just called, then rings them by Phone or FaceTime Audio. Native SwiftUI with Liquid Glass, and it works with iOS limited contacts access. Startup went from 3 seconds to under 100 ms with 2,000+ contacts.",
+      "Spin the wheel to pick who to call, by Phone or FaceTime Audio. It leans toward people you haven't talked to in a while and gives anyone you just called a break. Native SwiftUI, fully offline: no account, no ads, no tracking, and everything stays on your device. The system Contacts picker shares only the people you choose, never your whole Contacts library.",
     links: [appStore('lucky-number-caller/id6749830519'), gh('LuckyNumber', true)],
     posts: [],
   },
