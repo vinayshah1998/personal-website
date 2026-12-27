@@ -10,7 +10,7 @@ export interface Project {
   summary: string;
   /** Shown when the project is open, for projects without a mock. */
   detail?: string;
-  /** The project's site and repo. Private repos say so in their label and still link. */
+  /** The project's site or App Store page, then its repo. Private repos say so in their label and still link. */
   links: ProjectLink[];
   /** Slugs of one or two hand-picked posts about it, in src/app/blog/posts/. */
   posts: string[];
@@ -19,6 +19,11 @@ export interface Project {
 const gh = (repo: string, priv = false): ProjectLink => ({
   label: priv ? 'github (private)' : 'github',
   href: `https://github.com/vinayshah1998/${repo}`,
+});
+
+const appStore = (path: string): ProjectLink => ({
+  label: 'app store',
+  href: `https://apps.apple.com/us/app/${path}`,
 });
 
 export const projects: Project[] = [
@@ -47,18 +52,18 @@ export const projects: Project[] = [
   {
     id: 'luckynumber',
     title: 'luckynumber',
-    summary: 'A privacy-focused iOS app that rolls a random contact to call, so you stay in touch.',
+    summary: 'A free iOS app with a calling wheel that helps you stay in touch with friends, family, and mentors.',
     detail:
-      'Roll picks someone from your contacts and shows their name and number; Call rings them, and recent picks stay in a short history. SwiftUI with Liquid Glass, and it works with iOS limited contacts access. Startup went from 3 seconds to under 100 ms with 2,000+ contacts.',
-    links: [gh('LuckyNumber', true)],
+      "Spin the wheel to pick who to call. It favors people you haven't spoken with recently and cools down anyone you just called, then rings them by Phone or FaceTime Audio. Native SwiftUI with Liquid Glass, and it works with iOS limited contacts access. Startup went from 3 seconds to under 100 ms with 2,000+ contacts.",
+    links: [appStore('lucky-number-caller/id6749830519'), gh('LuckyNumber', true)],
     posts: [],
   },
   {
     id: 'gita-swipe',
     title: 'gita swipe',
     summary:
-      "Scroll the Gita instead of doom-scrolling. All 700 verses, one per page, in Sanskrit, transliteration, and Annie Besant's English, with a journal and a daily streak.",
-    links: [gh('gita-swipe', true)],
+      "Scroll the Gita instead of doom-scrolling. A free iOS app with all 700 verses across 18 chapters, one per page, in Sanskrit, transliteration, and Annie Besant's English, with a journal and a daily streak.",
+    links: [appStore('gita-swipe/id6827925424'), gh('gita-swipe', true)],
     posts: ['scroll-the-gita'],
   },
 ];
