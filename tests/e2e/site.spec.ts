@@ -92,17 +92,38 @@ test('projects: a quiet list in order, each opening inline with its links, posts
   await expect(toggles).toHaveText(['kiro-cli', 'kiro orbits', 'this website', 'luckynumber', 'gita swipe']);
   const project = (name: string) => page.locator('section.proj').filter({ has: page.locator('.ph .t', { hasText: new RegExp(`^${name}$`) }) });
 
-  // Every project shows its repo or site; private repos say so and still link.
-  const repos: [string, string, string][] = [
-    ['kiro-cli', 'kiro.dev/cli ↗', 'https://kiro.dev/cli'],
-    ['kiro orbits', 'github (private) ↗', 'https://github.com/vinayshah1998/kiro-orbits'],
-    ['this website', 'github ↗', 'https://github.com/vinayshah1998/personal-website'],
-    ['luckynumber', 'github (private) ↗', 'https://github.com/vinayshah1998/LuckyNumber'],
-    ['gita swipe', 'github (private) ↗', 'https://github.com/vinayshah1998/gita-swipe'],
+  // Every project shows its site or App Store page first, then its repo; private repos say so and still link.
+  const links: [string, [string, string][]][] = [
+    ['kiro-cli', [['kiro.dev/cli ↗', 'https://kiro.dev/cli']]],
+    ['kiro orbits', [['github (private) ↗', 'https://github.com/vinayshah1998/kiro-orbits']]],
+    ['this website', [['github ↗', 'https://github.com/vinayshah1998/personal-website']]],
+    [
+      'luckynumber',
+      [
+        ['app store ↗', 'https://apps.apple.com/us/app/lucky-number-caller/id6749830519'],
+        ['github (private) ↗', 'https://github.com/vinayshah1998/LuckyNumber'],
+      ],
+    ],
+    [
+      'gita swipe',
+      [
+        ['app store ↗', 'https://apps.apple.com/us/app/gita-swipe/id6827925424'],
+        ['github (private) ↗', 'https://github.com/vinayshah1998/gita-swipe'],
+      ],
+    ],
   ];
-  for (const [name, label, href] of repos) {
-    await expect(project(name).locator('.links a')).toHaveText(label);
-    await expect(project(name).locator('.links a')).toHaveAttribute('href', href);
+  for (const [name, expected] of links) {
+    const a = project(name).locator('.links a');
+    await expect(a).toHaveText(expected.map(([label]) => label));
+    for (const [i, [, href]] of expected.entries()) {
+      await expect(a.nth(i)).toHaveAttribute('href', href);
+      await expect(a.nth(i)).toHaveAttribute('target', '_blank');
+    }
+    // The links stay inside the column, wrapping rather than spilling sideways on a phone.
+    const column = await project(name).boundingBox();
+    for (const right of await a.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))) {
+      expect(right).toBeLessThanOrEqual(column!.x + column!.width + 1);
+    }
   }
   await expect(page.locator('.more a')).toHaveText(['pstack-agent-plugin', 'opencode-provider-kiro', 'pi-provider-kiro', 'rust-harness-lab', 'llm_time_blocker', 'locus_hackathon'].map((r) => `${r} ↗`));
 
@@ -139,11 +160,11 @@ test('projects: a quiet list in order, each opening inline with its links, posts
   await expect(project('this website').locator('.mini canvas')).toBeVisible();
   await expect(project('this website').locator('.pbody .lk')).toHaveText(['A homepage you can paint on']);
 
-  // LuckyNumber has no demo and no posts, only its repo and a description.
+  // LuckyNumber has no demo and no posts, only its links and a description of the released wheel.
   await press(project('luckynumber').locator('.ph'));
   await expect(project('luckynumber').locator('.mock')).toHaveCount(0);
   await expect(project('luckynumber').locator('.pbody .row')).toHaveCount(0);
-  await expect(project('luckynumber').getByText(/^Roll picks someone from your contacts/)).toBeVisible();
+  await expect(project('luckynumber').getByText(/^Spin the wheel to pick who to call/)).toBeVisible();
 
   // Gita Swipe shows the app's real screens, dithered into the site's palette.
   const gita = project('gita swipe');
