@@ -5,7 +5,7 @@ tags: ["tui", "react", "terminal", "testing", "kiro-cli"]
 excerpt: "Press Enter twice on a toggle and it flips once. Double-click and you get two single clicks. When a terminal hands over several events in one read, every handler after the first acts on the screen as it was before the first."
 ---
 
-Press Enter twice, quickly, on a toggle row in Kiro CLI's `/settings`, and the row should end where it started. Before [3.10.1](https://kiro.dev/changelog/cli/3-10-1/) it flipped once. Double-click a word in fullscreen, and before [3.10.2](https://kiro.dev/changelog/cli/3-10-2/) the CLI could register two single clicks. Both bugs need the same thing to show up: the terminal delivers two events at once, and the code handles the second one against the state from before the first.
+Two Enters on a toggle row in Kiro CLI's `/settings`, sent fast enough, used to flip it once instead of twice ([fixed in 3.10.1](https://kiro.dev/changelog/cli/3-10-1/)). Double-click a word in fullscreen, and before [3.10.2](https://kiro.dev/changelog/cli/3-10-2/) the CLI could register two single clicks. Both bugs need the same thing to show up: the terminal delivers two events at once, and the code handles the second one against the state from before the first.
 
 A terminal app reads its input as chunks of bytes, and one chunk can hold several keys or mouse reports ([how to split them](/blog/a-read-is-not-a-keypress/)). The renderer then calls a handler for each event, one after another, in the same synchronous loop. In a React UI, React does not commit between those calls. Since React 18, updates queued from timers, promises and native event handlers are [batched into one render](https://react.dev/blog/2022/03/29/react-v18#new-feature-automatic-batching). A terminal renderer's stdin callback is one of those native handlers. So every handler in the loop reads the props, state and callbacks of the render before the read.
 
@@ -68,19 +68,20 @@ The fix is to keep the value the row last asked for, and compute the next reques
 
 ```tsx
 const asked = useRef<boolean | null>(null);
+const latest = useRef(0);
 
 const onEnter = () => {
   const next = !(asked.current ?? saved);
+  const id = ++latest.current;
   asked.current = next;
-  settings
-    .save(next)
-    .finally(() => {
-      if (asked.current === next) asked.current = null;
-    });
+  const settle = () => {
+    if (latest.current === id) asked.current = null;
+  };
+  settings.save(next).then(settle, settle); // report a failed save here too
 };
 ```
 
-With this, two Enters ask for true and then false, and the store ends on false. The ref only fixes the arithmetic. To paint the asked value right away, keep it in state as well, and clear it when the save settles. Then a save the store refuses paints the stored value back instead of leaving the row showing something that never saved.
+With this, two Enters ask for true and then false, and the store ends on false. The counter matters: comparing values instead would let an old save of true clear the ref while a newer save of true is still waiting. The ref only fixes the arithmetic. To paint the asked value right away, keep it in state as well, and clear it when the save settles. Then a save the store refuses paints the stored value back instead of leaving the row showing something that never saved.
 
 ## Values derived during render
 

@@ -5,7 +5,7 @@ tags: ["terminal", "processes", "node", "shell", "kiro-cli"]
 excerpt: "Pressing Ctrl+C inside !less quit Kiro CLI. The terminal sends that keypress as a signal to a process group, and giving a child its own foreground group from Node takes a shell."
 ---
 
-Press Ctrl+C inside `!less` in Kiro CLI and you expect `less` to cancel its search. Until [version 3.10](https://kiro.dev/changelog/cli/3-10/), Kiro CLI quit as well. The same happened in `!top`, in the `/transcript` pager and in the editor. No code in the CLI read that keypress. The terminal turned it into a signal, and the CLI was in the group that received it.
+Press Ctrl+C inside `!less` in Kiro CLI and you expect `less` to cancel its search. Until [version 3.9](https://kiro.dev/changelog/cli/3-9/), Kiro CLI quit as well. The same happened in `!top` and in the `/transcript` pager. No code in the CLI read that keypress. The terminal turned it into a signal, and the CLI was in the group that received it.
 
 ## Ctrl+C goes to a group
 
@@ -36,6 +36,7 @@ A shell does exactly this for every command typed at its prompt. It puts the com
 import { spawnSync } from "node:child_process";
 
 const JOB = `
+trap : INT
 set -m
 "$@"
 exit $?
@@ -50,6 +51,8 @@ function runOnTerminal(cmd: string, args: string[]) {
 
 With `sh -c`, the word after the script becomes `$0` and the rest become `"$@"`, so the command and its arguments reach the job without any quoting. The wrapper shell is not in the job's group, so it gets no SIGINT either.
 
+The `trap : INT` line is for dash, which is `/bin/sh` on Debian and Ubuntu. When SIGINT kills a job, dash sends itself the same signal. Without the trap, dash dies before it gives the terminal back, and the parent's next attempt to set raw mode fails with EIO. The trap does not reach the child, because a trapped signal goes back to its default when the shell starts a command.
+
 I ran the same test on Linux with bash 5.2 and with dash 0.5.12. In both, the child got SIGINT, the parent got none, and the parent was back in the foreground and could turn raw mode on again. The exit status comes from the wrapper, and the two shells disagree: dash reported 130 for a child killed by SIGINT, and bash reported 1. Treat any nonzero status as a failed command rather than matching on 130.
 
 ## Ctrl+Z needs a loop
@@ -61,6 +64,7 @@ What happens next depends on the shell, and neither result is good. Under bash, 
 The user has no prompt to type `fg` at, so the wrapper resumes the job itself:
 
 ```sh
+trap : INT
 set -m
 "$@"
 s=$?
@@ -83,6 +87,7 @@ So the wrapper checks first and skips job control when stderr is not a terminal:
 
 ```sh
 [ -t 2 ] || exec "$@"
+trap : INT
 set -m
 # ...the rest as above
 ```
