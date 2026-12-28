@@ -47,7 +47,7 @@ sh -c -x 'echo second-arg-ran' name
 # second-arg-ran
 ```
 
-A following argument is common. To pass arguments to a script without quoting them into it, you write `sh -c "$script" sh "$@"`, as [Who gets the Ctrl+C](/blog/who-gets-the-ctrl-c/) did. If `$script` is `-x`, the word `sh` becomes the command, so the shell starts another shell. With stdin at `/dev/null`, all four shells printed `+ sh` and exited 0.
+A following argument is common. To pass arguments to a script without quoting them into it, you write `sh -c "$script" sh "$@"`, as [Who gets the Ctrl+C](/blog/who-gets-the-ctrl-c/) did. If `$script` is `-x`, the word `sh` becomes the command, so the shell starts another shell. With stdin at `/dev/null`, all four shells traced the command `sh` and exited 0.
 
 Python's documented list form does the same thing. With `shell=True`, `Popen` runs the equivalent of `['/bin/sh', '-c', args[0], args[1], ...]` ([subprocess docs](https://docs.python.org/3/library/subprocess.html#popen-constructor)), so a first item that looks like an option lets the second item run:
 
@@ -80,13 +80,13 @@ fish -c -- 'echo hi'   # fish: Unknown command: --   (exit 127)
 fish -c -- -x          # fish: -x: unknown option    (exit 1)
 ```
 
-A leading space works in every shell. Option parsing looks only at whether the word starts with `-` or `+`, and the space is not part of the command once the shell parses the string. `$SH -c ' -x'` reports that `-x` is not a command in all six shells, and `fish -c ' echo hi'` prints `hi`.
+A leading space works in all six shells I tried. Option parsing looks only at whether the word starts with `-` or `+`, and the space is not part of the command once the shell parses the string. `$SH -c ' -x'` reports that `-x` is not a command in all six shells, and `fish -c ' echo hi'` prints `hi`.
 
 ```ts
 import { spawn } from "node:child_process";
 
 // Text after -c is in option position. A leading space moves it out in
-// every shell; `--` would itself become the command under fish.
+// every shell I tried; `--` would itself become the command under fish.
 function shellText(command: string): string {
   return /^[-+]/.test(command) ? ` ${command}` : command;
 }
