@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     unoptimized: true
   },
   experimental: {
+    // The stylesheet is about 5 KB gzipped, so inlining it costs little and saves a render-blocking request.
+    inlineCss: true,
     staleTimes: {
       dynamic: 600, // 10 minutes - matches ISR revalidate period
     },
