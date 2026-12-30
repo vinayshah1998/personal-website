@@ -17,6 +17,7 @@ def connect():
 
 a, b = connect(), connect()
 a.execute("pragma journal_mode=wal")
+a.execute("drop table if exists counter")
 a.execute("create table counter(n int)")
 a.execute("insert into counter values (0)")
 
@@ -38,7 +39,7 @@ a.execute("rollback")
 SQLITE_BUSY_SNAPSHOT: database is locked after 0 ms
 ```
 
-`b` has already finished by the time `a` writes, and the five-second timeout is never used. Raising it to a minute changes nothing. I ran everything here on Linux with Python 3.12.13 and SQLite 3.53.1, and repeated the lock failures in Node 26.12.1 with its built-in SQLite 3.54.0.
+`b` has already finished by the time `a` writes, and the five-second timeout is never used. Raising it to a minute changes nothing. The Python snippets in this post run in order, in one file. I ran everything here on Linux with Python 3.12.13 and SQLite 3.53.1, and repeated the lock failures in Node 26.12.1 with its built-in SQLite 3.54.0.
 
 ## Why there is nothing to wait for
 
@@ -76,7 +77,9 @@ increment(b)
 print(a.execute("select n from counter").fetchone()[0])  # 3
 ```
 
-With another connection holding the write lock for 500 ms, `begin immediate` waited about 530 ms and succeeded, in both journal modes. It can still fail with `SQLITE_BUSY` if the lock is held for longer than the timeout. Once it succeeds, [nothing later in that transaction will](https://www.sqlite.org/isolation.html).
+With another connection holding the write lock for 500 ms, `begin immediate` waited about 530 ms and succeeded, in both journal modes. It can still fail with `SQLITE_BUSY` if the lock is held for longer than the timeout.
+
+In WAL mode, once `begin immediate` succeeds, [nothing later in that transaction fails with `SQLITE_BUSY`](https://www.sqlite.org/isolation.html). In rollback-journal mode, `COMMIT` still has to wait for open readers, and it [can return `SQLITE_BUSY`](https://www.sqlite.org/lang_transaction.html) if they outlast the timeout. The transaction stays open after that, so you can run `COMMIT` again.
 
 A counter doesn't need any of this. `update counter set n = n + 1` reads and writes in one statement, and run on its own it waits its turn too. The explicit transaction is for when your code has to look at the value before it decides what to write.
 
@@ -104,9 +107,11 @@ print(after - before)  # 1, after two increments
 
 There is no error, and one increment is gone. The default `isolation_level` gives the same result. This is worse than "database is locked", which at least stops the stale write. To protect a read in Python, send `begin immediate` yourself before it, as `increment` does.
 
+This works in the default mode and with `isolation_level=None`. It does not work with `autocommit=False`, which Python 3.12 added and [the docs now recommend](https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.autocommit). In that mode Python keeps a plain `BEGIN` open for you. A read followed by a write can fail as in the first example, and your own `begin immediate` raises "cannot start a transaction within a transaction".
+
 ## Retry the whole transaction
 
-If you can't change how the transaction starts, catching the error and running the `UPDATE` again is not enough. I had `b` hold the lock while `a` tried to upgrade, then let `b` commit, and ran the same `UPDATE` twice more in `a`'s transaction:
+If you can't change how the transaction starts, catching the error and running the `UPDATE` again is not enough. In WAL mode, I had `b` hold the lock while `a` tried to upgrade, then let `b` commit, and ran the same `UPDATE` twice more in `a`'s transaction:
 
 ```
 first try, b still writing    SQLITE_BUSY
